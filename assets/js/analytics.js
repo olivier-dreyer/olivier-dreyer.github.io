@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const SITE_CODE = 'olivierdreyer';
-  const pages = new Set(['/', '/cv/', '/compass/', '/journal/ai-investment/']);
+  const journalPages = new Set(['/journal/', '/journal/ai-investment/', '/journal/ai-adoption/', '/journal/better-decisions/', '/journal/ai-portfolio/']);
+  const pages = new Set(['/', '/cv/', '/compass/', ...journalPages]);
   const page = location.pathname.replace(/index\.html$/, '');
   const key = 'od-analytics-preference-v1';
   if (location.protocol !== 'https:' || location.hostname !== 'olivierdreyer.com' ||
@@ -108,7 +109,7 @@
       if (target === '/assets/Olivier-Dreyer-CV.pdf') event = 'cv-download-click';
       else if (target === '/cv/' && page !== target) event = 'cv-link-click';
       else if (target === '/compass/' && page !== target) event = 'compass-link-click';
-      else if (target === '/journal/ai-investment/' && page !== target) event = 'journal-link-click';
+      else if (journalPages.has(target) && page !== target) event = 'journal-link-click';
     }
     if (event) count({path: event, title: event, event: true, referrer: page});
   });

@@ -74,3 +74,27 @@
 @media(max-width:600px){.home-header{flex-wrap:wrap;gap:8px;padding-top:18px;padding-bottom:0}.home-header nav{gap:15px;width:100%}.home-header .wordmark{font-size:1.3rem}.home-page main,.home-page .home-header,.home-page .home-footer{padding-left:20px;padding-right:20px}.home-page h1{font-size:2.8rem}.hero-break{display:none}.home-intro{padding:30px 0 24px}.home-metrics{grid-template-columns:1fr;padding:4px 16px}.home-metrics>div{padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) 1.1fr;gap:10px;align-items:center}.home-metrics>div+div{border-left:0;border-top:1px solid var(--line)}.home-metrics p{margin:0;font-size:.8rem}.home-metrics strong{font-size:1.6rem}.home-story-grid,.home-feature,.home-insights{grid-template-columns:1fr}.home-section-head{align-items:flex-start;flex-direction:column;gap:4px}.home-section-head .home-textlink{min-height:36px}.home-stories{padding-top:22px}.home-feature{gap:16px;margin-bottom:28px}.home-insights{gap:14px}.home-page>.analytics-preferences{margin-left:20px;margin-right:20px}.home-page .analytics-preferences{gap:6px 10px}.home-page .analytics-preferences p{font-size:.78rem}.home-contact{padding-top:24px}}
 @media(prefers-reduced-motion:reduce){.home-story{transition:none}}
 @media print{.home-page .analytics-preferences,.home-actions,.story-more{display:none!important}}
+
+/* Leadership perspectives: same approachable visual identity, focused reading. */
+.journal-page .journal-intro{padding:42px 0 24px;max-width:820px}
+.journal-page .journal-intro h1{font-size:clamp(2.35rem,4.8vw,3.8rem);max-width:22ch;margin:12px 0 18px}
+.journal-page .journal-intro .home-intro-copy{max-width:60ch}
+.journal-page .journal-intro .home-textlink{margin-bottom:8px}
+.journal-page .journal-intro .home-kicker{margin-top:6px}
+.journal-page .journal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:4px 0 28px}
+.journal-page .journal-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:24px;background:white;border:1px solid var(--line);border-radius:11px;text-decoration:none}
+.journal-page .journal-card:hover{border-color:#c5aebd}
+.journal-page .journal-card h2{font-size:1.42rem;margin:4px 0 10px;line-height:1.25}
+.journal-page .journal-card p{color:var(--soft);font-size:.94rem;margin:0 0 15px}
+.journal-page .journal-read{color:var(--accent);font-size:.88rem;font-weight:600;margin-top:auto;padding-top:10px}
+.journal-page .journal-article{max-width:790px;margin:0 auto}
+.journal-page .journal-article .journal-intro{padding-bottom:12px}
+.journal-page .journal-prose{max-width:68ch;font-size:1rem;line-height:1.7;padding:4px 0 12px}
+.journal-page .journal-prose section{margin:25px 0}
+.journal-page .journal-prose h2{font-size:1.35rem;letter-spacing:-.018em;margin:0 0 10px}
+.journal-page .journal-prose p{margin:0;color:var(--ink)}
+.journal-page .journal-note{border-left:2px solid #c5aebd;padding:12px 18px;background:#f4f0f2;color:var(--soft);font-size:.9rem;margin:28px 0 8px}
+.journal-page .journal-related{display:flex;flex-wrap:wrap;gap:8px 24px;max-width:1080px;border-top:1px solid var(--line);padding:18px 0}
+.journal-page .journal-article+.journal-related{max-width:790px;margin:0 auto}
+.home-page .home-insights .home-textlink{margin-top:6px}
+@media(max-width:600px){.journal-page .journal-grid{grid-template-columns:1fr}.journal-page .journal-intro{padding-top:28px}.journal-page .journal-card{padding:20px}.journal-page .journal-intro h1{font-size:2.35rem}}
