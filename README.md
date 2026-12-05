@@ -33,3 +33,11 @@ GitHub Pages remains the existing deployment path and the custom domain remains 
 ## Recovery baseline
 
 The version before the Executive Journal redesign is preserved at branch `baseline/pre-executive-journal-2026-12-01`, commit `f4fbfd3196e046f4c59e1fb4fa524a6a3984ad5e`. Use a reviewed revert on the production branch if recovery is needed; retain subsequent independent changes.
+
+## Optional website analytics
+
+The public site code in `assets/js/analytics.js` is `olivierdreyer`, supplied by the owner. Dashboard: https://olivierdreyer.goatcounter.com/. This is a public site identifier, not a password or API token. Keep the dashboard private and review retention/processing information before release. No external analytics requests are made on previews or before a visitor opts in; browser privacy signals are respected. The integration uses GoatCounter's documented URL builder and filter, removes the raw query parameter payload, restricts the destination to the configured counter, and sends requests without a referring URL or credentials. Generic `utm_source=linkedin`, `applications` or `networking` labels are permitted as referral labels; never use person-specific tracking. Decline analytics on the owner's browsers to exclude routine visits. Report visits as estimates, event clicks rather than completed downloads, and never infer an individual recruiter identity.
+
+Validation completed on 5 December 2026: ten simulated logic tests and real Chromium tests using the actual GoatCounter script with intercepted counter requests. Passed pre-consent, decline, opt-in, query stripping, no-referrer and credential suppression, CV click, withdrawal and preview exclusion. An unauthenticated dashboard check required login. The final two-page CV and six-page site passed browser checks at 390, 768 and 1440 pixels; the PDF was visually reviewed. Live counter receipt still requires verification after deployment. No statistics were sent during intercepted tests. Keep the dashboard private; decline analytics on the owner's usual browsers.
+
+The public CV generator preserves the shared analytics reference and privacy link. The December 4 canonical Profile was reconciled for this release; use the latest approved evidence before future CV changes. The journal perspective is not a new software portfolio or a claim of measured AI ROI.
