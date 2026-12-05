@@ -33,3 +33,11 @@ GitHub Pages remains the existing deployment path and the custom domain remains 
 ## Recovery baseline
 
 The version before the Executive Journal redesign is preserved at branch `baseline/pre-executive-journal-2026-12-01`, commit `f4fbfd3196e046f4c59e1fb4fa524a6a3984ad5e`. Use a reviewed revert on the production branch if recovery is needed; retain subsequent independent changes.
+
+## Optional website analytics (prepared, disabled by default)
+
+The public site code in `assets/js/analytics.js` is intentionally empty. Do not activate until the owner creates the GoatCounter site, reviews its private dashboard settings, retention/processing information and privacy notice, and approves the final release. The code is a public site identifier, not a password or API token. No external analytics request is made on previews or before a visitor opts in; browser privacy signals are respected. Configure GoatCounter to avoid automatic campaign parameter capture beyond the allowed generic campaign names. Use only `utm_source=linkedin`, `applications` or `networking` and never person-specific tracking. Decline analytics on the owner's browsers to exclude routine visits. Keep the dashboard private. Report visits as estimates, event clicks rather than completed downloads, and never infer an individual recruiter identity.
+
+Test before activation: verify no external requests with empty code, decline, local/preview host or privacy signal; one page count for consented eligible pages; allowed event names only; no raw URL queries or personal identifiers in payload; withdrawal prevents subsequent counts; keyboard and responsive controls; no broken links or page navigation. Verify the received test events in the actual private dashboard after configuration, then exclude owner visits. Do not claim live tracking before that verification.
+
+The public CV generator preserves the shared analytics reference and privacy link. The latest canonical Profile must be reconciled before changing the CV content or PDF. The journal perspective is not a new software portfolio or a claim of measured AI ROI.
