@@ -1,7 +1,7 @@
-/* Set SITE_CODE only after GoatCounter account setup and release validation. */
+/* Public site identifier; production collection requires deployment and explicit visitor opt-in. */
 (() => {
   'use strict';
-  const SITE_CODE = ''; // Disabled until configured.
+  const SITE_CODE = 'olivierdreyer';
   const pages = new Set(['/', '/cv/', '/compass/', '/journal/ai-investment/']);
   const page = location.pathname.replace(/index\.html$/, '');
   const key = 'od-analytics-preference-v1';
@@ -23,9 +23,18 @@
   const canCount = () => available && !privacySignal && choice === 'allow' && pages.has(page);
   const count = (data) => {
     const gc = window.goatcounter;
-    if (!canCount() || !gc || typeof gc.count !== 'function' ||
+    if (!canCount() || !gc || typeof gc.url !== 'function' || typeof gc.filter !== 'function' ||
         (typeof gc.filter === 'function' && gc.filter())) return;
-    gc.count(data);
+    // Use the documented URL builder to retain browser/bot hints, but never send
+    // arbitrary query parameters or a full referring URL to the service.
+    const raw = gc.url(data);
+    if (!raw) return;
+    const url = new URL(raw);
+    if (url.origin !== 'https://' + SITE_CODE + '.goatcounter.com' || url.pathname !== '/count') return;
+    url.searchParams.delete('q');
+    fetch(url.href, {method: 'GET', mode: 'no-cors', credentials: 'omit',
+      keepalive: true, referrerPolicy: 'no-referrer'}).catch(() => {});
+
   };
   function start() {
     if (!canCount() || loading) return;
