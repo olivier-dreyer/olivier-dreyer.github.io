@@ -78,7 +78,9 @@
     decline.disabled = !available || choice === 'deny';
     const footer = document.querySelector('footer');
     const main = document.querySelector('main');
-    if (!choice && !privacySignal && available && main) main.before(panel);
+    const slot = document.getElementById('analytics-preferences-slot');
+    if (!choice && !privacySignal && available && slot) slot.append(panel);
+    else if (!choice && !privacySignal && available && main) main.before(panel);
     else if (footer) footer.before(panel);
     else document.body.append(panel);
   }
