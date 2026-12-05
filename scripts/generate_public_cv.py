@@ -52,6 +52,7 @@ def generate_html():
 <section class="cv-section"><h2>Career highlights</h2><ul class="cv-highlight-list">{highlights}</ul></section>
 <section class="cv-section"><h2>Core capabilities</h2><ul class="cv-capability-list">{capabilities}</ul></section>
 <section class="cv-section" id="experience"><h2>Experience</h2>{"".join(roles)}</section>
+<section class="cv-section"><h2>Leadership recognition &amp; innovation</h2>{listed("recognition")}</section>
 <section class="cv-bottom-grid"><div><h2>Education</h2>{listed("education")}<h2>Certification</h2>{listed("certifications")}</div><div><h2>Languages</h2>{listed("languages")}<h2>Location &amp; work authorisation</h2><p>{esc(p["location"])}. {esc(p["work_authorisation"])}.</p></div></section></main>{FOOTER}</body>'''
     HTML_OUT.parent.mkdir(parents=True,exist_ok=True)
     HTML_OUT.write_text('<!DOCTYPE html>\n<html lang="en"><head>'+HEAD+'<script defer src="/assets/js/analytics.js?v=20261205"></script></head>'+body+'</html>\n',encoding="utf-8")
@@ -84,6 +85,9 @@ def generate_pdf():
         for value in e["bullets"]:
             block.append(Paragraph("&#8226; "+pdf_text(value),bullet))
         story.append(KeepTogether(block));story.append(Spacer(1,3))
+    story.append(Paragraph("Leadership recognition &amp; innovation",section))
+    for value in p["recognition"]:
+        story.append(Paragraph("&#8226; "+pdf_text(value),bullet))
     story.append(Paragraph("Education & credentials",section))
     for value in p["education"]+p["certifications"]:
         story.append(Paragraph("&#8226; "+pdf_text(value),bullet))
