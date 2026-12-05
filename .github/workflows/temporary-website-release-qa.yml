@@ -26,7 +26,7 @@ jobs:
           for term in ["five promotions", "Risk as a Service", "attrition prediction", "LEAD Alumni", "£16M", "$3.5M"]:
               assert term.lower() in text.lower(), term
           print("PDF pages:", len(d), "links:", sum(len(p.get_links()) for p in d))
-          assert 1 <= len(d) <= 3
+          assert len(d) == 2
           assert sum(len(p.get_links()) for p in d) >= 3
           for i, p in enumerate(d):
               p.get_pixmap(matrix=fitz.Matrix(1.4,1.4)).save(f"/tmp/site-qa/cv-{i+1}.png")
@@ -59,6 +59,83 @@ jobs:
                   page.close()
               browser.close()
           print("Browser checks passed: six pages, three viewport widths; links, horizontal overflow and JavaScript errors.")
+          PY
+      - name: Verify analytics with real browser and intercepted provider requests
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from urllib.request import urlopen, Request
+          from urllib.parse import urlsplit, parse_qs
+          from pathlib import Path
+          import mimetypes
+          provider = urlopen(Request("https://gc.zgo.at/count.js", headers={"User-Agent":"Mozilla/5.0"}), timeout=20).read().decode()
+          assert "goatcounter" in provider
+          root=Path.cwd()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              ctx=browser.new_context(viewport={"width":390,"height":900})
+              ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false});")
+              hits=[]; scripts=[]
+              def route(r):
+                  u=urlsplit(r.request.url)
+                  if u.hostname=="gc.zgo.at":
+                      scripts.append(r.request.url)
+                      r.fulfill(status=200,content_type="application/javascript",body=provider)
+                  elif u.hostname=="olivierdreyer.goatcounter.com":
+                      hits.append({"query":parse_qs(u.query),"headers":r.request.headers,"path":u.path})
+                      r.fulfill(status=200,body="",content_type="text/plain")
+                  elif u.hostname in ("olivierdreyer.com","preview.example.test"):
+                      target=root/u.path.lstrip("/")
+                      if target.is_dir(): target=target/"index.html"
+                      if target.is_file(): r.fulfill(status=200,body=target.read_bytes(),content_type=mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+                      else: r.fulfill(status=404,body="Not found")
+                  else: r.abort()
+              ctx.route("**/*",route)
+              page=ctx.new_page()
+              errors=[]
+              page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto("https://olivierdreyer.com/?utm_source=linkedin&candidate=PRIVATE_TEST")
+              page.get_by_role("button",name="Allow analytics").wait_for()
+              assert not hits and not scripts,"Pre-consent traffic"
+              page.get_by_role("button",name="Decline analytics").click()
+              page.wait_for_timeout(200)
+              assert not hits and not scripts,"Decline traffic"
+              page.get_by_role("button",name="Allow analytics").click()
+              page.wait_for_function("window.goatcounter && typeof window.goatcounter.url === 'function'")
+              page.wait_for_timeout(500)
+              assert len(hits)==1, f"Expected one opted-in pageview, got {len(hits)}; provider filter: {page.evaluate('window.goatcounter.filter()')}"
+              assert hits[0]["path"]=="/count"
+              assert "PRIVATE_TEST" not in str(hits[0])
+              assert "q" not in hits[0]["query"]
+              assert not hits[0]["headers"].get("referer")
+              assert not hits[0]["headers"].get("cookie")
+              assert "linkedin" in str(hits[0]["query"])
+              page.evaluate("document.addEventListener('click',e=>{if(e.target.closest('a[href$=\"Olivier-Dreyer-CV.pdf\"]'))e.preventDefault()},true)")
+              page.locator('a[href$="Olivier-Dreyer-CV.pdf"]').first.click()
+              page.wait_for_timeout(400)
+              assert len(hits)==2 and "cv-download-click" in str(hits[-1]["query"]),hits
+              page.get_by_role("button",name="Decline analytics").click()
+              page.locator('a[href$="Olivier-Dreyer-CV.pdf"]').first.click()
+              page.wait_for_timeout(300)
+              assert len(hits)==2,"Withdrawal failed"
+              page.reload()
+              page.wait_for_timeout(300)
+              assert len(hits)==2,"Saved decline failed"
+              page.goto("https://preview.example.test/")
+              page.wait_for_timeout(300)
+              assert len(hits)==2 and page.locator(".analytics-preferences").count()==0
+              assert not errors,errors
+              browser.close()
+          print("Real Chromium and live provider script: pre-consent, decline, opted-in pageview, query stripping, referrer/cookie suppression, CV event, withdrawal and preview exclusion passed. Counter requests intercepted; no analytics were sent.")
+          try:
+              response=urlopen(Request("https://olivierdreyer.goatcounter.com/",headers={"User-Agent":"Mozilla/5.0"}),timeout=15)
+              body=response.read(200000).decode(errors="replace").lower()
+              destination=urlsplit(response.geturl()).path.lower()
+              private=("login" in destination or "signin" in destination or ('type="password"' in body and ("login" in body or "log in" in body or "sign in" in body)))
+              print("Unauthenticated dashboard login required:",private,"HTTP",response.status,"path",destination)
+              if not private: print("Dashboard privacy not confirmed; owner verification required.")
+          except Exception as e:
+              print("Dashboard privacy not confirmed:",type(e).__name__,str(e)[:160])
           PY
       - uses: actions/upload-artifact@v4
         if: always()
