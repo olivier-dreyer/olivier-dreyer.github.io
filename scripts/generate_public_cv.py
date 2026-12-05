@@ -67,10 +67,10 @@ def generate_pdf():
     headline=ParagraphStyle("Headline",parent=styles["Normal"],fontName="Helvetica-Bold",fontSize=10.2,leading=13,textColor=ink,spaceAfter=7)
     body=ParagraphStyle("Body",parent=styles["BodyText"],fontName="Helvetica",fontSize=9.3,leading=12.1,textColor=ink,spaceAfter=5)
     small=ParagraphStyle("Small",parent=body,fontSize=8.5,leading=11,textColor=soft,spaceAfter=4)
-    section=ParagraphStyle("Section",parent=body,fontName="Times-Roman",fontSize=15,leading=17,textColor=plum,spaceBefore=8,spaceAfter=6,keepWithNext=True)
+    section=ParagraphStyle("Section",parent=body,fontName="Times-Roman",fontSize=15,leading=17,textColor=plum,spaceBefore=6,spaceAfter=4,keepWithNext=True)
     role=ParagraphStyle("Role",parent=body,fontName="Helvetica-Bold",fontSize=9.7,leading=12.2,spaceBefore=3,spaceAfter=2,keepWithNext=True)
     meta=ParagraphStyle("Meta",parent=small,fontSize=8.4,leading=10.5,spaceAfter=4,keepWithNext=True)
-    bullet=ParagraphStyle("Bullet",parent=body,fontSize=9,leading=11.3,leftIndent=9,firstLineIndent=-6,spaceAfter=2.8)
+    bullet=ParagraphStyle("Bullet",parent=body,fontSize=9,leading=11.3,leftIndent=9,firstLineIndent=-6,spaceAfter=2.1)
     early=ParagraphStyle("Early",parent=role,fontSize=8.9,leading=11.2,spaceBefore=2)
     story=[Paragraph(pdf_text(p["name"]),title),Paragraph(pdf_text(p["headline"]),headline)]
     contact=f'<link href="{esc(p["website"])}">olivierdreyer.com</link> | <link href="mailto:{esc(p["email"])}">{pdf_text(p["email"])}</link> | <link href="{esc(p["linkedin"])}">LinkedIn</link>'
@@ -81,10 +81,15 @@ def generate_pdf():
     for e in p["experience"]:
         heading=Paragraph(pdf_text(e["company"]+" | "+e["title"]),early if e.get("earlier") else role)
         meta_text=e["dates"]+(" | "+e["location"] if e.get("location") else "")
-        block=[heading,Paragraph(pdf_text(meta_text),meta)]
+        if e.get("earlier"):
+            # Keep each title distinct but avoid a separate metadata row for short earlier roles.
+            combined = pdf_text(e["company"]+" | "+e["title"]) + ' <font name="Helvetica" color="#53545b" size="8.4">| ' + pdf_text(meta_text) + '</font>'
+            block=[Paragraph(combined,early)]
+        else:
+            block=[heading,Paragraph(pdf_text(meta_text),meta)]
         for value in e["bullets"]:
             block.append(Paragraph("&#8226; "+pdf_text(value),bullet))
-        story.append(KeepTogether(block));story.append(Spacer(1,3))
+        story.append(KeepTogether(block));story.append(Spacer(1,1 if e.get("earlier") else 3))
     story.append(Paragraph("Leadership recognition &amp; innovation",section))
     for value in p["recognition"]:
         story.append(Paragraph("&#8226; "+pdf_text(value),bullet))
