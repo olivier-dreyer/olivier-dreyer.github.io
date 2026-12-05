@@ -1,0 +1,127 @@
+name: Temporary lighter homepage QA
+on:
+  push:
+    branches: [website/lighter-executive-homepage-2026-12-05]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Validate content, responsive layout and privacy placement
+        run: |
+          mkdir -p /tmp/home-qa
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from urllib.parse import urlsplit,parse_qs
+          import mimetypes,subprocess
+          root=Path.cwd()
+          baseline=subprocess.check_output(["git","show","origin/main:index.html"]).decode()
+          changed=subprocess.check_output(["git","diff","--name-only","origin/main...HEAD"]).decode().splitlines()
+          assert set(changed)<={"index.html","assets/css/home.css","assets/js/analytics.js",".github/workflows/temporary-lighter-homepage-qa.yml","README.md"},changed
+          hits=[]; scripts=[]
+          provider="""window.goatcounter.filter=()=>false;window.goatcounter.url=(d)=>'https://olivierdreyer.goatcounter.com/count?p='+encodeURIComponent(d.path)+'&q=PRIVATE_TEST&r='+encodeURIComponent(d.referrer||'');"""
+          def route(r):
+              u=urlsplit(r.request.url)
+              if u.hostname=="gc.zgo.at":
+                  scripts.append(r.request.url)
+                  r.fulfill(status=200,body=provider,content_type="application/javascript")
+              elif u.hostname=="olivierdreyer.goatcounter.com":
+                  hits.append({"query":parse_qs(u.query),"headers":r.request.headers})
+                  r.fulfill(status=200,body="",content_type="text/plain")
+              elif u.hostname in ("olivierdreyer.com","preview.example.test","before.example.test"):
+                  if u.hostname=="before.example.test" and u.path=="/":
+                      r.fulfill(status=200,body=baseline,content_type="text/html");return
+                  target=root/u.path.lstrip("/")
+                  if target.is_dir(): target=target/"index.html"
+                  if target.is_file(): r.fulfill(status=200,body=target.read_bytes(),content_type=mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+                  else: r.fulfill(status=404,body="Not found")
+              else: r.abort()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width in [320,390,768,1440]:
+                  ctx=browser.new_context(viewport={"width":width,"height":900})
+                  ctx.route("**/*",route)
+                  page=ctx.new_page()
+                  errors=[]
+                  page.on("pageerror",lambda e:errors.append(str(e)))
+                  page.goto("https://before.example.test/")
+                  old=len(page.locator("main").inner_text().split())
+                  if width in [390,1440]:
+                      page.screenshot(path=f"/tmp/home-qa/before-{width}.png",full_page=True)
+                  page.goto("https://preview.example.test/")
+                  new=len(page.locator("main").inner_text().split())
+                  assert new<old*.65,(old,new)
+                  assert page.locator("h1").count()==1
+                  assert page.locator("details").count()==4
+                  assert page.locator("details[open]").count()==0
+                  assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"),width
+                  assert page.locator(".analytics-preferences").count()==0
+                  page.screenshot(path=f"/tmp/home-qa/after-{width}.png",full_page=True)
+                  if width in [390,1440]:
+                      page.screenshot(path=f"/tmp/home-qa/first-view-{width}.png")
+                  for story in page.locator("details").all():
+                      summary=story.locator("summary")
+                      summary.focus()
+                      page.keyboard.press("Enter")
+                      assert story.get_attribute("open") is not None
+                      assert story.locator(".story-content").is_visible()
+                      assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                      page.keyboard.press("Enter")
+                      assert story.get_attribute("open") is None
+                  page.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+                  evidence=page.locator("main").inner_text()
+                  for term in ["£16M","$3.5M","$40M","96%","2.14 to 0.22","partially adopted","Risk as a Service","customer attrition prediction","December 2018 to March 2022","controlled production use"]:
+                      assert term in evidence,term
+                  for link in page.locator('a[href^="/"],a[href^="#"]').all():
+                      href=link.get_attribute("href")
+                      u=urlsplit(href)
+                      if not u.path or u.path=="/":
+                          if u.fragment: assert page.locator("#"+u.fragment).count()==1,href
+                      elif u.path: assert (root/u.path.lstrip("/")).exists(),href
+                  assert not errors,errors
+                  print(f"{width}px: homepage visible words {old} -> {new}; all stories, links, no overflow, keyboard interaction PASS")
+                  ctx.close()
+              ctx=browser.new_context(viewport={"width":390,"height":900})
+              ctx.route("**/*",route)
+              page=ctx.new_page()
+              page.goto("https://olivierdreyer.com/")
+              page.locator("#analytics-preferences-slot .analytics-preferences").wait_for()
+              assert not hits and not scripts
+              assert page.locator(".home-metrics").bounding_box()["y"]<page.locator(".analytics-preferences").bounding_box()["y"]
+              page.screenshot(path="/tmp/home-qa/consent-mobile.png",full_page=True)
+              page.get_by_role("button",name="Allow analytics").click()
+              page.wait_for_function("window.goatcounter && typeof window.goatcounter.url === 'function'")
+              page.wait_for_timeout(400)
+              assert len(hits)==1 and "q" not in hits[0]["query"] and not hits[0]["headers"].get("referer"),hits
+              assert page.locator("#analytics-preferences-slot .analytics-preferences").count()==0
+              page.get_by_role("button",name="Decline analytics").click()
+              page.reload()
+              page.wait_for_timeout(300)
+              assert len(hits)==1,"Withdrawal failed"
+              ctx.close()
+              ctx=browser.new_context(viewport={"width":390,"height":900})
+              ctx.add_init_script("Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});")
+              ctx.route("**/*",route)
+              page=ctx.new_page()
+              page.goto("https://olivierdreyer.com/")
+              assert page.get_by_role("button",name="Allow analytics").is_disabled()
+              assert len(hits)==1
+              assert page.locator("#analytics-preferences-slot .analytics-preferences").count()==0
+              browser.close()
+              print("Analytics regression: non-blocking placement, opt-in, query stripping, withdrawal, privacy signals and preview exclusion PASS (mocked provider, no live tracking).")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighter-homepage-previews
+          path: /tmp/home-qa/
