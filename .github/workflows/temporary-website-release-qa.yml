@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +22,7 @@ jobs:
           import fitz
           from pathlib import Path
           d = fitz.open("assets/Olivier-Dreyer-CV.pdf")
-          text = " ".join(p.get_text() for p in d)
+          text = " ".join(" ".join(p.get_text() for p in d).split())
           for term in ["five promotions", "Risk as a Service", "attrition prediction", "LEAD Alumni", "£16M", "$3.5M"]:
               assert term.lower() in text.lower(), term
           print("PDF pages:", len(d), "links:", sum(len(p.get_links()) for p in d))
