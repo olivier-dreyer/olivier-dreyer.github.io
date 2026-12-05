@@ -1,0 +1,76 @@
+name: Temporary executive website release QA
+on:
+  push:
+    branches: [website/leadership-and-analytics-2026-12-05]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install reportlab==4.4.9 pymupdf==1.26.6 playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/generate_public_cv.py
+      - name: Check PDF and browser presentation
+        run: |
+          mkdir -p /tmp/site-qa
+          python - <<'PY'
+          import fitz
+          from pathlib import Path
+          d = fitz.open("assets/Olivier-Dreyer-CV.pdf")
+          text = " ".join(p.get_text() for p in d)
+          for term in ["five promotions", "Risk as a Service", "attrition prediction", "LEAD Alumni", "£16M", "$3.5M"]:
+              assert term.lower() in text.lower(), term
+          print("PDF pages:", len(d), "links:", sum(len(p.get_links()) for p in d))
+          assert 1 <= len(d) <= 3
+          assert sum(len(p.get_links()) for p in d) >= 3
+          for i, p in enumerate(d):
+              p.get_pixmap(matrix=fitz.Matrix(1.4,1.4)).save(f"/tmp/site-qa/cv-{i+1}.png")
+          PY
+          python -m http.server 8765 >/tmp/site-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import time
+          time.sleep(1)
+          pages = ["/", "/cv/", "/compass/", "/journal/ai-investment/", "/privacy/", "/404.html"]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for width in [390, 768, 1440]:
+                  page = browser.new_page(viewport={"width":width,"height":900})
+                  errors = []
+                  page.on("pageerror", lambda e: errors.append(str(e)))
+                  page.route("https://**/*", lambda route: route.abort())
+                  for i, path in enumerate(pages):
+                      response = page.goto("http://127.0.0.1:8765"+path)
+                      assert response.status == 200, path
+                      assert page.locator("main").count()==1, path
+                      assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (path,width,"overflow")
+                      assert page.locator("h1").count()==1, path
+                      page.screenshot(path=f"/tmp/site-qa/page-{i}-{width}.png", full_page=True)
+                      for link in page.locator('a[href^="/"]').all():
+                          href = link.get_attribute("href").split("#")[0]
+                          if href:
+                              assert page.request.get("http://127.0.0.1:8765"+href).status == 200, href
+                  assert not errors, errors
+                  page.close()
+              browser.close()
+          print("Browser checks passed: six pages, three viewport widths; links, horizontal overflow and JavaScript errors.")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: website-release-qa
+          path: /tmp/site-qa/
+      - name: Commit generated public CV to review branch only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cv/index.html assets/Olivier-Dreyer-CV.pdf
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate validated public CV outputs"
+            git push origin HEAD:website/leadership-and-analytics-2026-12-05
+          fi
